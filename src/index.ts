@@ -1,8 +1,10 @@
 import express from 'express';
 import dotenv from 'dotenv';
+import cors from 'cors';
 import { AppDataSource } from './data-source';
 
 import AuthController from './controllers/AuthController';
+import TestConnectionController from './controllers/TestConnectionController';
 import SituationsController from './controllers/SituationsController';
 import ProductCategoriesController from './controllers/ProductCategoriesController';
 import ProductSituationsController from "./controllers/ProductSituationsController";
@@ -14,6 +16,9 @@ const app = express();
 
 app.use(express.json());
 
+app.use(cors());
+  
+app.use('/', TestConnectionController);
 app.use('/', AuthController);
 app.use('/', SituationsController);
 app.use('/', ProductCategoriesController);
