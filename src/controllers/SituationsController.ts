@@ -4,6 +4,7 @@ import { AppDataSource } from '../data-source';
 import { Situation } from '../entity/Situations';
 import { PaginationService } from '../services/PaginationService';
 import * as yup from 'yup';
+import { Not } from 'typeorm';
 
 const router = express.Router();
 
@@ -141,6 +142,7 @@ router.post('/Situations', async (req: Request, res: Response) => {
       return res.status(409).json({
         mensagem: 'Já existe uma situação com esse nome!',
       });
+      return;
     }
 
     const newSituation = situationRepository.create({
@@ -208,6 +210,21 @@ router.put('/Situations/:id', async (req: Request, res: Response) => {
 
     const nome = namesSituation.trim();
     const situationRepository = AppDataSource.getRepository(Situation);
+
+// Verificar se já existe uma situação com o mesmo nome
+    const situationExists = await situationRepository.findOne({
+      where: { namesSituation: nome, 
+        id: Not(id),
+       },
+    });
+
+    if (situationExists) {
+      return res.status(409).json({
+        mensagem: 'Já existe uma situação com esse nome!',
+      });
+      return;
+    }
+
 
     const situation = await situationRepository.findOneBy({ id });
 
