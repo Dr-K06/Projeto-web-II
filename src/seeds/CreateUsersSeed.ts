@@ -2,54 +2,73 @@
 import { DataSource } from "typeorm";
 import { User } from "../entity/Users";
 import { Situation } from "../entity/Situations";
+import bcrypt from "bcrypt";
 
 export default class CreateUsersSeed {
+    public async run(dataSource: DataSource): Promise<void> {
+        console.log("Iniciando a criação das seeds de usuários...");
 
-  public async run(dataSource: DataSource): Promise<void> {
+        const userRepository = dataSource.getRepository(User);
+        const situationRepository = dataSource.getRepository(Situation);
 
-    console.log("Iniciando a criação das seeds de usuários...");
+        // Buscar situação pelo ID
+        const situation = await situationRepository.findOne({
+            where: { id: 1 },
+        });
 
-    const userRepository = dataSource.getRepository(User);
-    const situationRepository = dataSource.getRepository(Situation);
+        if (!situation) {
+            throw new Error(
+                "Situação não encontrada. Execute primeiro a seed de situações."
+            );
+        }
 
-    // Verificar se já existem usuários
-    const existingCount = await userRepository.count();
+        // Usuários que serão criados ou atualizados
+        const users = [
+            {
+                name: "Carlos Eduardo",
+                email: "carlos.eduardo@example.com",
+                password: "123456",
+            },
+            {
+                name: "Maria Fernanda",
+                email: "maria.fernanda@example.com",
+                password: "123456",
+            },
+        ];
 
-    if (existingCount > 0) {
-      console.log("Usuários já existem no banco de dados. Pulando a criação das seeds de usuários.");
-      return;
+        for (const item of users) {
+            // Gerar senha criptografada
+            const hashedPassword = await bcrypt.hash(item.password, 10);
+
+            // Verificar se o usuário já existe pelo email
+            let user = await userRepository.findOne({
+                where: { email: item.email },
+            });
+
+            if (user) {
+                // Atualizar usuário existente
+                user.name = item.name;
+                user.password = hashedPassword;
+                user.situation = situation;
+
+                await userRepository.save(user);
+
+                console.log(`Usuário atualizado: ${item.name}`);
+            } else {
+                // Criar novo usuário
+                user = userRepository.create({
+                    name: item.name,
+                    email: item.email,
+                    password: hashedPassword,
+                    situation: situation,
+                });
+
+                await userRepository.save(user);
+
+                console.log(`Usuário criado: ${item.name}`);
+            }
+        }
+
+        console.log("Seeds de usuários finalizadas com sucesso!");
     }
-
-    // Buscar situação pelo ID
-    const situation = await situationRepository.findOne({
-      where: { id: 1 },
-    });
-
-    if (!situation) {
-      console.log("Situação não encontrada. Execute primeiro as seeds de situações.");
-      return;
-    }
-
-    // Criar usuários
-    const users = [
-      {
-        id: 1,
-        name: "Carlos Eduardo",
-        email: "carlos.eduardo@example.com",
-        password: "123456",
-        situation: situation,
-      },
-      {
-        id: 2,
-        name: "Maria Fernanda",
-        email: "maria.fernanda@example.com",
-        password: "123456",
-        situation: situation,
-      },
-    ];
-
-    await userRepository.save(users);
-
-    console.log("Seeds de usuários criadas com sucesso!");
-  }
 }
