@@ -4,11 +4,21 @@ import { User } from "../entity/Users";
 import { Situation } from "../entity/Situations";
 
 export default class CreateUsersSeed {
+
   public async run(dataSource: DataSource): Promise<void> {
+
     console.log("Iniciando a criação das seeds de usuários...");
 
     const userRepository = dataSource.getRepository(User);
     const situationRepository = dataSource.getRepository(Situation);
+
+    // Verificar se já existem usuários
+    const existingCount = await userRepository.count();
+
+    if (existingCount > 0) {
+      console.log("Usuários já existem no banco de dados. Pulando a criação das seeds de usuários.");
+      return;
+    }
 
     // Buscar situação pelo ID
     const situation = await situationRepository.findOne({
@@ -16,51 +26,30 @@ export default class CreateUsersSeed {
     });
 
     if (!situation) {
-      throw new Error(
-        "Situação de ID 1 não encontrada. Execute primeiro a seed de situações."
-      );
+      console.log("Situação não encontrada. Execute primeiro as seeds de situações.");
+      return;
     }
 
-    // Usuários com IDs definidos pelo trabalho
+    // Criar usuários
     const users = [
       {
         id: 1,
         name: "Carlos Eduardo",
         email: "carlos.eduardo@example.com",
+        password: "123456",
         situation: situation,
       },
       {
         id: 2,
         name: "Maria Fernanda",
         email: "maria.fernanda@example.com",
+        password: "123456",
         situation: situation,
       },
     ];
 
-    for (const userData of users) {
-      const existingUser = await userRepository.findOne({
-        where: [
-          { id: userData.id },
-          { email: userData.email },
-        ],
-      });
+    await userRepository.save(users);
 
-      if (existingUser) {
-        console.log(
-          `Usuário de ID ${userData.id} ou e-mail ${userData.email} já existe. Ignorando...`
-        );
-        continue;
-      }
-
-      const newUser = userRepository.create(userData);
-
-      await userRepository.save(newUser);
-
-      console.log(
-        `Usuário ${userData.name}, ID ${userData.id}, cadastrado com sucesso!`
-      );
-    }
-
-    console.log("Seeds de usuários executadas com sucesso!");
+    console.log("Seeds de usuários criadas com sucesso!");
   }
 }
