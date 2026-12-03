@@ -8,6 +8,14 @@ import * as yup from 'yup';
 import { Not } from 'typeorm';
 import bcrypt from 'bcrypt';
 
+
+/* 
+{
+    "email": "carlos.eduardo@example.com",
+    "password": "123456"
+}
+*/
+
 const Router = express.Router();
 
 // VALIDAÇÃO PARA CADASTRO
