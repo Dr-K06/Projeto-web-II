@@ -6,6 +6,7 @@ import { User } from "../entity/Users";
 import { AppDataSource } from "../data-source";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
+import nodemailer from "nodemailer";
 
 const Router = express.Router();
 
@@ -18,7 +19,6 @@ Router.post("/", async (req: Request, res: Response) => {
     try {
         const { email, password } = req.body;
 
-        // Validar campos obrigatórios
         if (
             typeof email !== "string" ||
             typeof password !== "string" ||
@@ -52,7 +52,7 @@ Router.post("/", async (req: Request, res: Response) => {
 });
 
 // ==========================================
-// ROTA DE SOLICITAÇÃO DE RECUPERAÇÃO
+// ROTA DE RECUPERAÇÃO DE SENHA
 // POST /auth/recover-password
 // ==========================================
 
@@ -64,7 +64,9 @@ Router.post("/recover-password", async (req: Request, res: Response) => {
                     /^https?:\/\/.+/i,
                     "Informe uma URL válida começando com http:// ou https://."
                 )
-                .required("A URL para recuperação de senha é obrigatória."),
+                .required(
+                    "A URL para recuperação de senha é obrigatória."
+                ),
 
             email: yup.string()
                 .trim()
@@ -93,7 +95,7 @@ Router.post("/recover-password", async (req: Request, res: Response) => {
         // Gerar token seguro de 64 caracteres
         const token = crypto.randomBytes(32).toString("hex");
 
-        // Salvar token no banco de dados
+        // Salvar token no banco
         user.recoverPassword = token;
 
         await userRepository.save(user);
@@ -106,11 +108,61 @@ Router.post("/recover-password", async (req: Request, res: Response) => {
         recoveryUrl.searchParams.set("email", user.email);
         recoveryUrl.searchParams.set("key", token);
 
-        // Resposta temporária para testes
+        // Configurar SMTP do Mailtrap
+        const transport = nodemailer.createTransport({
+            host: process.env.EMAIL_HOST,
+            port: Number(process.env.EMAIL_PORT),
+            secure: false,
+            auth: {
+                user: process.env.EMAIL_USER,
+                pass: process.env.EMAIL_PASS,
+            },
+        });
+
+        // Conteúdo do email
+        const message = {
+            from: process.env.EMAIL_FROM,
+            to: user.email,
+            subject: "Recuperação de Senha",
+
+            text: `Olá ${user.name},
+
+Recebemos uma solicitação para redefinir sua senha.
+
+Clique no link abaixo para redefinir sua senha:
+
+${recoveryUrl.toString()}
+
+Se você não solicitou essa alteração, ignore este email.
+
+Atenciosamente,
+Equipe da API`,
+
+            html: `
+                <h2>Recuperação de Senha</h2>
+
+                <p>Olá ${user.name},</p>
+
+                <p>Recebemos uma solicitação para redefinir sua senha.</p>
+
+                <p>Clique no link abaixo para redefinir sua senha:</p>
+
+                <a href="${recoveryUrl.toString()}">
+                    Redefinir minha senha
+                </a>
+
+                <p>Se você não solicitou essa alteração, ignore este email.</p>
+
+                <p>Atenciosamente,<br>Equipe da API</p>
+            `,
+        };
+
+        // Enviar email
+        await transport.sendMail(message);
+
         return res.status(200).json({
-            message: "Solicitação de recuperação criada com sucesso.",
-            urlRecoverPassword: recoveryUrl.toString(),
-            key: token,
+            message:
+                "Email de recuperação de senha enviado com sucesso. Verifique sua caixa de entrada.",
         });
 
     } catch (error: unknown) {
@@ -146,7 +198,10 @@ Router.post("/reset-password", async (req: Request, res: Response) => {
                 .required("O token de recuperação é obrigatório."),
 
             newPassword: yup.string()
-                .min(6, "A senha deve possuir pelo menos 6 caracteres.")
+                .min(
+                    6,
+                    "A senha deve possuir pelo menos 6 caracteres."
+                )
                 .required("A nova senha é obrigatória."),
         });
 
@@ -157,7 +212,7 @@ Router.post("/reset-password", async (req: Request, res: Response) => {
 
         const userRepository = AppDataSource.getRepository(User);
 
-        // Localizar usuário pelo email e token
+        // Buscar usuário pelo email e token
         const user = await userRepository.findOneBy({
             email: validatedData.email,
             recoverPassword: validatedData.key,
