@@ -7,6 +7,7 @@ import { PaginationService } from '../services/PaginationService';
 import * as yup from 'yup';
 import { Not } from 'typeorm';
 import bcrypt from 'bcrypt';
+import { verifyToken } from '../middlewares/authMiddleware';
 
 
 /* 
@@ -70,7 +71,7 @@ const passwordSchema = yup.object({
 });
 
 // LISTAR USUÁRIOS COM PAGINAÇÃO
-Router.get('/users', async (req: Request, res: Response) => {
+Router.get('/users', verifyToken, async (req: Request, res: Response) => {
     try {
         const userRepository = AppDataSource.getRepository(User);
 
@@ -121,7 +122,7 @@ Router.get('/users', async (req: Request, res: Response) => {
 });
 
 // BUSCAR USUÁRIO PELO ID
-Router.get('/users/:id', async (req: Request, res: Response) => {
+Router.get('/users/:id', verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
 
@@ -160,7 +161,7 @@ Router.get('/users/:id', async (req: Request, res: Response) => {
 });
 
 // CADASTRAR USUÁRIO
-Router.post('/users', async (req: Request, res: Response) => {
+Router.post('/users', verifyToken, async (req: Request, res: Response) => {
     try {
         const data = await createUserSchema.validate(req.body, {
             abortEarly: false,
@@ -230,7 +231,7 @@ Router.post('/users', async (req: Request, res: Response) => {
 });
 
 // ALTERAR SOMENTE A SENHA
-Router.put('/users-password/:id', async (req: Request, res: Response) => {
+Router.put('/users-password/:id', verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
 
