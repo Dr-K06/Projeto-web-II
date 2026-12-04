@@ -5,8 +5,6 @@ import {
     Column,
     ManyToOne,
     JoinColumn,
-    BeforeInsert,
-    BeforeUpdate,
 } from "typeorm";
 
 import { Situation } from "./Situations";
@@ -54,15 +52,6 @@ export class User {
         onUpdate: "CURRENT_TIMESTAMP",
     })
     updatedAt!: Date;
-
-    // Criptografar senha antes de inserir ou atualizar
-    @BeforeInsert()
-    @BeforeUpdate()
-    async hashPassword(): Promise<void> {
-        if (this.password && !this.password.startsWith("$2")) {
-            this.password = await bcrypt.hash(this.password, 10);
-        }
-    }
 
     // Comparar senha informada com a senha armazenada
     async comparePassword(password: string): Promise<boolean> {

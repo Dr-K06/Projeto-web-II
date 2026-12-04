@@ -7,6 +7,7 @@ import { AppDataSource } from "../data-source";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
 import nodemailer from "nodemailer";
+import { verifyToken } from "../middlewares/authMiddleware";
 
 const Router = express.Router();
 
@@ -47,6 +48,120 @@ Router.post("/", async (req: Request, res: Response) => {
 
         return res.status(401).json({
             message: "Email ou senha incorretos.",
+        });
+    }
+});
+
+// ==========================================
+// ROTA DE VALIDAÇÃO DO TOKEN JWT
+// GET /auth/validate-token
+// ==========================================
+
+Router.get(
+    "/validate-token",
+    verifyToken,
+    async (req: Request, res: Response) => {
+        return res.status(200).json({
+            message: "Token válido!",
+            userId: (req as any).user.id,
+        });
+    }
+);
+
+// ==========================================
+// ROTA DE CADASTRO DE USUÁRIO
+// POST /auth/new-users
+// ==========================================
+
+Router.post("/new-users", async (req: Request, res: Response) => {
+    try {
+        const data = req.body;
+
+        // Validar os dados utilizando o Yup
+        const schema = yup.object().shape({
+            name: yup
+                .string()
+                .required("O campo nome é obrigatório")
+                .min(3, "O campo nome deve ter no mínimo 3 caracteres"),
+
+            email: yup
+                .string()
+                .email("E-mail inválido")
+                .required("O campo e-mail é obrigatório"),
+
+            password: yup
+                .string()
+                .required("O campo senha é obrigatório")
+                .min(6, "O campo senha deve ter no mínimo 6 caracteres"),
+
+            situation: yup
+                .number()
+                .required("O campo situação é obrigatório"),
+        });
+
+        const validatedData = await schema.validate(data, {
+            abortEarly: false,
+            stripUnknown: true,
+        });
+
+        // Criar o repositório de usuários
+        const userRepository = AppDataSource.getRepository(User);
+
+        // Verificar se já existe usuário com o mesmo e-mail
+        const existingUser = await userRepository.findOne({
+            where: {
+                email: validatedData.email,
+            },
+        });
+
+        if (existingUser) {
+            return res.status(400).json({
+                message: "Já existe um usuário cadastrado com esse e-mail",
+            });
+        }
+
+        // Criptografar a senha
+        const hashedPassword = await bcrypt.hash(
+            validatedData.password,
+            10
+        );
+
+        // Criar o novo usuário
+        const newUser = userRepository.create({
+            name: validatedData.name,
+            email: validatedData.email,
+            password: hashedPassword,
+            situation: {
+                id: validatedData.situation,
+            } as any,
+        });
+
+        // Salvar no banco de dados
+        const savedUser = await userRepository.save(newUser);
+
+        // Não retornar a senha nem a chave de recuperação
+        const {
+            password,
+            recoverPassword,
+            ...userWithoutPassword
+        } = savedUser;
+
+        return res.status(201).json({
+            message: "Usuário cadastrado com sucesso",
+            user: userWithoutPassword,
+        });
+
+    } catch (error: unknown) {
+        if (error instanceof yup.ValidationError) {
+            return res.status(400).json({
+                message: error.errors,
+            });
+        }
+
+        console.error("Erro ao cadastrar usuário:", error);
+
+        return res.status(500).json({
+            message: "Erro ao cadastrar usuário",
         });
     }
 });
@@ -335,7 +450,6 @@ Dados enviados no Postman:
 
 Router.put("/update-password", async (req: Request, res: Response) => {
     try {
-        // Receber os dados enviados no corpo da requisição
         const data = req.body;
 
         // Validar os dados utilizando o Yup
@@ -356,12 +470,12 @@ Router.put("/update-password", async (req: Request, res: Response) => {
                 .required("O campo senha é obrigatório."),
         });
 
-        // Verificar se os dados passaram pela validação
         const validatedData = await schema.validate(data, {
             abortEarly: false,
+            stripUnknown: true,
         });
 
-        // Criar uma instância do repositório de User
+        // Criar o repositório de usuários
         const userRepository = AppDataSource.getRepository(User);
 
         // Recuperar o usuário pelo e-mail e pela chave
@@ -370,7 +484,6 @@ Router.put("/update-password", async (req: Request, res: Response) => {
             recoverPassword: validatedData.recoverPassword,
         });
 
-        // Verificar se o usuário existe
         if (!user) {
             return res.status(404).json({
                 message: "A chave de recuperação de senha é inválida.",
@@ -394,14 +507,12 @@ Router.put("/update-password", async (req: Request, res: Response) => {
         });
 
     } catch (error: unknown) {
-        // Retornar erros de validação
         if (error instanceof yup.ValidationError) {
             return res.status(400).json({
                 message: error.errors,
             });
         }
 
-        // Registrar erro no terminal
         console.error("Erro ao atualizar senha:", error);
 
         return res.status(500).json({
