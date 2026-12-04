@@ -1,3 +1,4 @@
+
 import express, { Request, Response } from 'express';
 import { AppDataSource } from '../data-source';
 import { User } from '../entity/Users';
@@ -102,22 +103,18 @@ Router.get('/users', verifyToken, async (req: Request, res: Response) => {
         );
 
         // Ocultar senha e chave de recuperação
-        const safeResult = Object.fromEntries(
-            Object.entries(result).map(([key, value]) => [
-                key,
-                Array.isArray(value)
-                    ? value.map((user: User) => {
-                        const {
-                            password,
-                            recoverPassword,
-                            ...userWithoutSensitiveData
-                        } = user;
+        const safeResult = {
+            ...result,
+            data: result.data.map((user: User) => {
+                const {
+                    password,
+                    recoverPassword,
+                    ...userWithoutSensitiveData
+                } = user;
 
-                        return userWithoutSensitiveData;
-                    })
-                    : value,
-            ])
-        );
+                return userWithoutSensitiveData;
+            }),
+        };
 
         return res.status(200).json(safeResult);
 
@@ -319,7 +316,7 @@ Router.put(
 // PUT /users/:id
 // ==========================================
 
-Router.put('/users/:id', async (req: Request, res: Response) => {
+Router.put('/users/:id', verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
 
@@ -416,7 +413,7 @@ Router.put('/users/:id', async (req: Request, res: Response) => {
 // DELETE /users/:id
 // ==========================================
 
-Router.delete('/users/:id', async (req: Request, res: Response) => {
+Router.delete('/users/:id', verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
 

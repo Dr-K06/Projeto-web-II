@@ -8,7 +8,11 @@ import { PaginationService } from "../services/PaginationService";
 
 const router = express.Router();
 
+// ==========================================
 // LISTAR PRODUTOS COM PAGINAÇÃO
+// GET /Products
+// ==========================================
+
 router.get("/Products", async (req: Request, res: Response) => {
     try {
         const repository = AppDataSource.getRepository(Product);
@@ -32,7 +36,8 @@ router.get("/Products", async (req: Request, res: Response) => {
             repository,
             page,
             limit,
-            { id: "DESC" }
+            { id: "DESC" },
+            ["productSituation", "productCategory"]
         );
 
         if (result.totalRecords === 0) {
@@ -52,7 +57,11 @@ router.get("/Products", async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // CONSULTAR PRODUTO PELO ID
+// GET /Products/:id
+// ==========================================
+
 router.get("/Products/:id", async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
@@ -90,7 +99,11 @@ router.get("/Products/:id", async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // CADASTRAR PRODUTO COM SLUG AUTOMÁTICO
+// POST /Products
+// ==========================================
+
 router.post("/Products", async (req: Request, res: Response) => {
     try {
         const { name, productCategoryId, productSituationId } = req.body;
@@ -185,7 +198,11 @@ router.post("/Products", async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // ATUALIZAR PRODUTO
+// PUT /Products/:id
+// ==========================================
+
 router.put("/Products/:id", async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
@@ -225,6 +242,7 @@ router.put("/Products/:id", async (req: Request, res: Response) => {
             });
         }
 
+        // Buscar categoria
         const category = await AppDataSource
             .getRepository(ProductCategory)
             .findOneBy({ id: categoryId });
@@ -235,6 +253,7 @@ router.put("/Products/:id", async (req: Request, res: Response) => {
             });
         }
 
+        // Buscar situação
         const situation = await AppDataSource
             .getRepository(ProductSituation)
             .findOneBy({ id: situationId });
@@ -245,7 +264,7 @@ router.put("/Products/:id", async (req: Request, res: Response) => {
             });
         }
 
-        // Atualizar dados do produto
+        // Atualizar dados
         product.name = name.trim();
         product.productCategory = category;
         product.productSituation = situation;
@@ -266,7 +285,11 @@ router.put("/Products/:id", async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // EXCLUIR PRODUTO
+// DELETE /Products/:id
+// ==========================================
+
 router.delete("/Products/:id", async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
