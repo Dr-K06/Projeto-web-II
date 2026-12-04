@@ -15,11 +15,32 @@ export class Product {
     @PrimaryGeneratedColumn()
     id!: number;
 
-    @Column()
+    @Column({
+        type: "varchar",
+        length: 255,
+    })
     name!: string;
 
-    @Column({ unique: true })
+    @Column({
+        type: "varchar",
+        length: 255,
+        unique: true,
+    })
     slug!: string;
+
+    @Column({
+        type: "longtext",
+        nullable: true,
+    })
+    description!: string | null;
+
+    @Column({
+        type: "decimal",
+        precision: 10,
+        scale: 2,
+        nullable: true,
+    })
+    price!: number | null;
 
     @ManyToOne(
         () => ProductSituation,
