@@ -1,4 +1,3 @@
-
 import express, { Request, Response } from 'express';
 import { AppDataSource } from '../data-source';
 import { User } from '../entity/Users';
@@ -9,17 +8,12 @@ import { Not } from 'typeorm';
 import bcrypt from 'bcrypt';
 import { verifyToken } from '../middlewares/authMiddleware';
 
-
-/* 
-{
-    "email": "carlos.eduardo@example.com",
-    "password": "123456"
-}
-*/
-
 const Router = express.Router();
 
+// ==========================================
 // VALIDAÇÃO PARA CADASTRO
+// ==========================================
+
 const createUserSchema = yup.object({
     name: yup.string()
         .trim()
@@ -41,7 +35,10 @@ const createUserSchema = yup.object({
         .required('O campo situação é obrigatório!'),
 });
 
+// ==========================================
 // VALIDAÇÃO PARA ATUALIZAÇÃO
+// ==========================================
+
 const updateUserSchema = yup.object({
     name: yup.string()
         .trim()
@@ -63,14 +60,21 @@ const updateUserSchema = yup.object({
         .required('O campo situação é obrigatório!'),
 });
 
+// ==========================================
 // VALIDAÇÃO PARA ALTERAÇÃO DE SENHA
+// ==========================================
+
 const passwordSchema = yup.object({
     password: yup.string()
         .required('O campo senha é obrigatório!')
         .min(6, 'A senha deve ter no mínimo 6 caracteres!'),
 });
 
+// ==========================================
 // LISTAR USUÁRIOS COM PAGINAÇÃO
+// GET /users
+// ==========================================
+
 Router.get('/users', verifyToken, async (req: Request, res: Response) => {
     try {
         const userRepository = AppDataSource.getRepository(User);
@@ -97,14 +101,19 @@ Router.get('/users', verifyToken, async (req: Request, res: Response) => {
             { id: 'DESC' },
         );
 
-        // Ocultar senhas dos usuários
+        // Ocultar senha e chave de recuperação
         const safeResult = Object.fromEntries(
             Object.entries(result).map(([key, value]) => [
                 key,
                 Array.isArray(value)
                     ? value.map((user: User) => {
-                        const { password, ...userWithoutPassword } = user;
-                        return userWithoutPassword;
+                        const {
+                            password,
+                            recoverPassword,
+                            ...userWithoutSensitiveData
+                        } = user;
+
+                        return userWithoutSensitiveData;
                     })
                     : value,
             ])
@@ -121,7 +130,11 @@ Router.get('/users', verifyToken, async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // BUSCAR USUÁRIO PELO ID
+// GET /users/:id
+// ==========================================
+
 Router.get('/users/:id', verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
@@ -147,9 +160,13 @@ Router.get('/users/:id', verifyToken, async (req: Request, res: Response) => {
             });
         }
 
-        const { password, ...userWithoutPassword } = user;
+        const {
+            password,
+            recoverPassword,
+            ...userWithoutSensitiveData
+        } = user;
 
-        return res.status(200).json(userWithoutPassword);
+        return res.status(200).json(userWithoutSensitiveData);
 
     } catch (error) {
         console.error('Erro ao buscar usuário:', error);
@@ -160,7 +177,11 @@ Router.get('/users/:id', verifyToken, async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // CADASTRAR USUÁRIO
+// POST /users
+// ==========================================
+
 Router.post('/users', verifyToken, async (req: Request, res: Response) => {
     try {
         const data = await createUserSchema.validate(req.body, {
@@ -230,62 +251,74 @@ Router.post('/users', verifyToken, async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // ALTERAR SOMENTE A SENHA
-Router.put('/users-password/:id', verifyToken, async (req: Request, res: Response) => {
-    try {
-        const id = Number(req.params.id);
+// PUT /users-password/:id
+// ==========================================
 
-        if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({
-                message: 'ID inválido!',
+Router.put(
+    '/users-password/:id',
+    verifyToken,
+    async (req: Request, res: Response) => {
+        try {
+            const id = Number(req.params.id);
+
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({
+                    message: 'ID inválido!',
+                });
+            }
+
+            const data = await passwordSchema.validate(req.body, {
+                abortEarly: false,
+                stripUnknown: true,
+            });
+
+            const userRepository = AppDataSource.getRepository(User);
+
+            const user = await userRepository.findOneBy({ id });
+
+            if (!user) {
+                return res.status(404).json({
+                    message: 'Usuário não encontrado!',
+                });
+            }
+
+            // Criptografar e atualizar a nova senha
+            user.password = await bcrypt.hash(data.password, 10);
+
+            await userRepository.save(user);
+
+            return res.status(200).json({
+                message: 'Senha do usuário atualizada com sucesso!',
+                user: {
+                    id: user.id,
+                    name: user.name,
+                    email: user.email,
+                },
+            });
+
+        } catch (error) {
+            if (error instanceof yup.ValidationError) {
+                return res.status(400).json({
+                    message: error.errors,
+                });
+            }
+
+            console.error('Erro ao atualizar senha do usuário:', error);
+
+            return res.status(500).json({
+                message: 'Erro ao atualizar senha do usuário!',
             });
         }
-
-        const data = await passwordSchema.validate(req.body, {
-            abortEarly: false,
-            stripUnknown: true,
-        });
-
-        const userRepository = AppDataSource.getRepository(User);
-
-        const user = await userRepository.findOneBy({ id });
-
-        if (!user) {
-            return res.status(404).json({
-                message: 'Usuário não encontrado!',
-            });
-        }
-
-        // Criptografar nova senha
-        user.password = await bcrypt.hash(data.password, 10);
-
-        await userRepository.save(user);
-
-        return res.status(200).json({
-            message: 'Senha do usuário atualizada com sucesso!',
-            user: {
-                id: user.id,
-                name: user.name,
-                email: user.email,
-            },
-        });
-
-    } catch (error) {
-        if (error instanceof yup.ValidationError) {
-            return res.status(400).json({
-                message: error.errors,
-            });
-        }
-
-        console.error('Erro ao atualizar senha do usuário:', error);
-
-        return res.status(500).json({
-            message: 'Erro ao atualizar senha do usuário!',
-        });
     }
-});
+);
 
+// ==========================================
 // ATUALIZAR USUÁRIO PELO ID
+// PUT /users/:id
+// ==========================================
+
 Router.put('/users/:id', async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
@@ -378,7 +411,11 @@ Router.put('/users/:id', async (req: Request, res: Response) => {
     }
 });
 
+// ==========================================
 // EXCLUIR USUÁRIO PELO ID
+// DELETE /users/:id
+// ==========================================
+
 Router.delete('/users/:id', async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
